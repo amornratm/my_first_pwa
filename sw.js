@@ -9,6 +9,7 @@ const PRECACHE_URLS = [
   "/about-us.html",
   "/contact-us.html",
   "/inventories.html",
+  "/user.html",
   "/offline.html",
   "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
   "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
@@ -58,7 +59,7 @@ self.addEventListener("fetch", async (event) => {
     return;
   }
 
-  if (req.method === "GET" && req.url.includes("api/v1/inventories")) {
+  if (req.method === "GET" && (req.url.includes("api/v1/inventories") || req.url.includes("api/v1/user"))) {
     event.respondWith(networkFirst(req));
     return;
   }
