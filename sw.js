@@ -11,6 +11,7 @@ const PRECACHE_URLS = [
   "/inventories.html",
   "/user.html",
   "/offline.html",
+  "/user-profile-idb.html",
   "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
   "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css",
@@ -65,10 +66,10 @@ self.addEventListener("fetch", async (event) => {
     return;
   }
 
-    if (req.method === "GET" && req.url.includes("/api/v1/user")) {
-        event.respondWith(staleWhileRevalidate(req));
-        return;
-    }
+  // if (req.method === "GET" && req.url.includes("/api/v1/user")) {
+  //     event.respondWith(staleWhileRevalidate(req));
+  //     return;
+  // }
 
   // Static assets: cache-first
   event.respondWith(
