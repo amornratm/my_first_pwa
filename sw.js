@@ -59,10 +59,16 @@ self.addEventListener("fetch", async (event) => {
     return;
   }
 
-  if (req.method === "GET" && (req.url.includes("api/v1/inventories") || req.url.includes("api/v1/user"))) {
+
+  if (req.method === "GET" && (req.url.includes("api/v1/inventories"))) {
     event.respondWith(networkFirst(req));
     return;
   }
+
+    if (req.method === "GET" && req.url.includes("/api/v1/user")) {
+        event.respondWith(staleWhileRevalidate(req));
+        return;
+    }
 
   // Static assets: cache-first
   event.respondWith(
@@ -108,4 +114,53 @@ async function networkFirst(req) {
       status: 200,
     });
   }
+}
+
+
+async function staleWhileRevalidate(req) {
+    const cache = await caches.open(CACHE_NAME);
+    console.log("[staleWhileRevalidate] for Request", req.url);
+    const cached = await cache.match(req.url, { ignoreVary: true });
+    console.log("[staleWhileRevalidate] for Cache", cached);
+
+    // ✅ Background update - always fetch to revalidate
+    const networkPromise = fetch(req)
+        .then(async (fresh) => {
+            if (fresh && fresh.ok) {
+                const old = await cache.match(req.url, { ignoreVary: true });
+
+                // เปรียบเทียบ response เพื่อดูว่าเปลี่ยนหรือไม่
+                const oldText = old ? await old.text() : null;
+                const freshClone = fresh.clone();
+                const freshText = await freshClone.text();
+                const changed = oldText !== freshText;
+
+                // บันทึก cache ใหม่
+                await cache.put(req, fresh.clone());
+
+                // ส่ง message ถ้าข้อมูลเปลี่ยน
+                if (changed) {
+                    const clients = await self.clients.matchAll();
+                    for (const client of clients) {
+                        client.postMessage({
+                            type: "USER_API_UPDATED",
+                            data: freshText
+                        });
+                    }
+                }
+            }
+            return fresh;
+        })
+        .catch(() => null);
+
+    // ถ้ามี cache คืนทันที + background update
+    if (cached) {
+        console.log("ฉันมี USER Cache");
+        return cached;
+    }
+
+    // ไม่มี cache รอ network
+    return (await networkPromise) ?? new Response(JSON.stringify([]), {
+        headers: { "Content-Type": "application/json" },
+    });
 }

@@ -12,7 +12,7 @@
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0d6efd" />
 </head>
-<body>
+<body class="bg-light">
 
     <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
         <div class="container">
@@ -24,24 +24,18 @@
                 <span class="navbar-toggler-icon"></span>
             </button>
 
-            <div id="nav" class="collapse navbar-collapse">
+           <div id="nav" class="collapse navbar-collapse">
                 <ul class="navbar-nav ms-auto">
                     <li class="nav-item"><a class="nav-link" href="index.html"><i class="fa-solid fa-house"></i>
                             Home</a></li>
                     <li class="nav-item"><a class="nav-link" href="about-us.html"><i
                                 class="fa-solid fa-circle-info"></i> About</a></li>
-                    <li class="nav-item"><a class="nav-link" href="contact-us.html"><i class="fa-solid fa-envelope"></i>
-                            Contact</a></li>
-                    <li class="nav-item"><a class="nav-link active" href="inventories.html"><i
-                                class="fa-solid fa-envelope"></i>
-                            รายชื่อสิ้นค้า</a></li>
-                    <li class="nav-item"><a class="nav-link" href="user.html"><i class="fa-solid fa-envelope"></i>
-                            รายชื่อคน</a></li>
-                    <li class="nav-item"><a class="nav-link" href="user-profile-idb.html"><i
-                                class="fa-solid fa-envelope"></i>
-                            ดูข้อมูลตัวเอง</a></li>
                     <li class="nav-item"><a class="nav-link" href="not-found.html"><i class="fa-solid fa-envelope"></i>
                             Test Offline</a></li>
+                    <li class="nav-item"><a class="nav-link" href="inventories.html"><i class="fa-solid fa-envelope"></i>
+                            Inventories</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="users.html"><i class="fa-solid fa-envelope"></i>
+                            Users</a></li>
                 </ul>
             </div>
         </div>
@@ -49,8 +43,8 @@
 
     <div class="container my-4">
         <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2><i class="fa-solid fa-box"></i> รายชื่อคน</h2>
-            <button id="btn" class="btn btn-primary">
+            <h2><i class="fa-solid fa-users"></i> รายชื่อคน</h2>
+            <button id="btnReload" class="btn btn-primary">
                 <i class="fa-solid fa-rotate"></i> รีโหลด
             </button>
         </div>
@@ -66,38 +60,92 @@
     </div>
 
     <style>
-        /* Minimal custom styles for product-specific needs */
+        /* Minimal custom styles for user-specific needs */
         .card:hover {
             box-shadow: 0 4px 12px rgba(0,0,0,0.1) !important;
             transform: translateY(-2px);
             transition: all 0.3s ease;
         }
-        .product-img {
+        .user-img {
             height: 200px;
             object-fit: cover;
             background-color: #f8f9fa;
         }
-        .text-clamp-2 {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            line-height: 1.4;
-            min-height: 40px;
-        }
     </style>
 
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
     <script>
+        // Register Service Worker
         if ("serviceWorker" in navigator) {
             window.addEventListener("load", async () => {
                 try {
-                    load()
-                    await navigator.serviceWorker.register("./sw.js");
-                } catch { }
+                    const reg = await navigator.serviceWorker.register("./sw.js");
+                    console.log("SW registered:", reg.scope);
+                } catch (err) {
+                    console.warn("SW registration failed:", err);
+                }
             });
         }
         
+        // กัน reload ซ้ำๆ
+        let reloading = false;
+
+        if (navigator.serviceWorker) {
+            navigator.serviceWorker.addEventListener("message", async (event) => {
+                if (event.data?.type === "USER_API_UPDATED") {
+                    if (reloading) return;
+                    reloading = true;
+
+                    // ✅ Re-render with new data immediately
+                    if (event.data?.data) {
+                        const data = JSON.parse(event.data.data);
+                        renderUsers(data);
+                    } else {
+                        // Fallback: re-fetch
+                        await load();
+                    }
+
+                    setTimeout(() => reloading = false, 1000);
+                }
+            });
+        }
+
+        function renderUsers(data) {
+            const outElement = document.getElementById("out");
+            
+            if (!data || data.length === 0) {
+                outElement.innerHTML = `
+                    <div class="col-12 text-center py-5 text-muted">
+                        <i class="fa-solid fa-user-slash fa-3x mb-3"></i>
+                        <p class="mb-0">ไม่มีข้อมูลผู้ใช้ในระบบ</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            outElement.innerHTML = data.map(user => `
+                <div class="col-6 col-md-4 col-lg-3 col-xl-2">
+                    <div class="card h-100 border shadow-sm">
+                        <img src="${user.profileUrl || 'https://robohash.org/default.png?set=set1'}" 
+                             alt="${user.firstName} ${user.lastName}" 
+                             class="card-img-top user-img"
+                             onerror="this.src='https://robohash.org/default.png?set=set1'">
+                        <div class="card-body d-flex flex-column p-3">
+                            <h6 class="card-title text-dark mb-1">${user.firstName} ${user.lastName}</h6>
+                            <p class="card-text text-secondary small mb-2">
+                                <i class="fa-solid fa-at"></i> ${user.nickName || '-'}
+                            </p>
+                            <div class="d-flex align-items-center gap-2 text-primary small mt-auto">
+                                <i class="fa-solid fa-cake-candles"></i>
+                                <span>${user.age} ปี</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
         async function load() {
             const outElement = document.getElementById("out");
             outElement.innerHTML = `
@@ -110,45 +158,30 @@
             `;
             
             try {
-                const res = await fetch("http://localhost:5051/api/v1/user");
+                const t0 = performance.now();
+                const res = await fetch("http://localhost:5051/api/v1/user", {
+                    cache: "no-store" // ให้ SW คุมเอง
+                });
                 const data = await res.json();
-                if (!data || data.length === 0) {
-                    outElement.innerHTML = `
-                        <div class="col-12 text-center py-5 text-muted">
-                            <i class="fa-solid fa-box-open fa-3x mb-3"></i>
-                            <p class="mb-0">ไม่มีสินค้าในระบบ</p>
-                        </div>
-                    `;
-                    return;
-                }
+                const ms = Math.round(performance.now() - t0);
                 
-                outElement.innerHTML = data.map(user => `
-                    <div class="col-6 col-md-4 col-lg-3 col-xl-2">
-                        <div class="card h-100 border shadow-sm">
-                            <img src="${user.profileUrl || 'https://via.placeholder.com/400x400?text=No+Image'}" 
-                                 alt="${user.firstName}" 
-                                 class="card-img-top product-img"
-                                 onerror="this.src='https://via.placeholder.com/400x400?text=No+Image'">
-                            <div class="card-body d-flex flex-column p-3">
-                                <p class="card-text text-dark small mb-2 text-clamp-2">${user.firstName}</p>
-                                <p class="text-warning fw-bold fs-5 mt-auto mb-0">฿${user.lastName.toLocaleString('th-TH', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</p>
-                            </div>
-                        </div>
-                    </div>
-                `).join('');
-            } catch (error) {
+                console.log(`Data loaded in ${ms} ms`);
+                renderUsers(data);
+            } catch (err) {
                 outElement.innerHTML = `
                     <div class="col-12">
                         <div class="alert alert-danger">
                             <i class="fa-solid fa-triangle-exclamation"></i> 
-                            เกิดข้อผิดพลาด: ${error.message}
+                            เกิดข้อผิดพลาด: ${err.message}
+                            <br><small>กรุณาตรวจสอบว่า server ทำงานที่ http://localhost:5051</small>
                         </div>
                     </div>
                 `;
             }
         }
-        
-        document.getElementById("btn").addEventListener("click", load);
+
+       
+        document.getElementById("btnReload").addEventListener("click", load);
         load();
     </script>
 </body>
